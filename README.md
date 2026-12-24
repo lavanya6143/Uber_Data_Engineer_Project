@@ -46,6 +46,18 @@ Orchestration: Databricks Job `uber_end_to_end_job` (**Bronze_ADLS → OBT_Data_
 
 ---
 
+## Pipeline overview
+
+**Databricks Job `uber_end_to_end_job`:** the `Bronze_ADLS` notebook runs first, then the `OBT_Data_Model` pipeline task.
+
+![Databricks job tasks](images/job_tasks.jpg)
+
+**Pipeline `uber_rides_ingest`:** streaming and bulk rides flow into `stg_rides`, then `silver_obt`, then the gold dimensions and fact table.
+
+![Databricks pipeline graph](images/pipeline_graph.jpg)
+
+---
+
 ## Tech stack
 
 | Area | Tools |
@@ -74,6 +86,7 @@ Orchestration: Databricks Job `uber_end_to_end_job` (**Bronze_ADLS → OBT_Data_
 │   ├── map_ride_statuses.json
 │   ├── map_vehicle_makes.json
 │   └── map_vehicle_types.json
+├── images/                         # Databricks job and pipeline screenshots
 └── Code_Files/
     ├── bronze_adls.py              # notebook: ADLS JSON → bronze Delta tables
     ├── ingest.py                   # pipeline: Event Hubs (Kafka) → rides_raw
@@ -127,7 +140,7 @@ Each dimension is a `@dp.view` over `silver_obt`, written to a streaming table w
 | dim_payment | 4 |
 | dim_location | 10 (+ history rows as cities change) |
 
-Pipeline graph: `rides_raw` + `bulk_rides` → `stg_rides` → `silver_obt` → 6 dimensions + fact, all runs with 0 errors.
+Pipeline graph: `rides_raw` + `bulk_rides` → `stg_rides` → `silver_obt` → 6 dimensions + fact, latest run completed with 0 errors.
 
 ---
 
