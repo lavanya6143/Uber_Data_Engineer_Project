@@ -5,13 +5,16 @@ A real-time ride-booking data platform. Ride events stream from a web app into *
 Built by **Lavanya Malavagoppa Gangadhara** · Master of IT (Data Analytics), Griffith University
 Based on Ansh Lamba's tutorial: [Uber End-To-End Data Engineering Project (2026)](https://www.youtube.com/watch?v=5KIbhHo6GJA)
 
+### [▶ Open the live demo](https://lavanya6143.github.io/Uber_Data_Engineer_Project/)
+A simulated live stream: it replays the 2,000 tutorial rides in your browser and is not connected to Azure. The real pipeline is described below.
+
 ---
 
 ## Problem statement
 
 A ride-hailing company receives ride bookings in real time and also has a large backlog of historical rides. Operations and finance teams cannot see revenue, ride volume, cancellations, driver performance or city trends until someone manually compiles the data.
 
-**Goal:** build an automated pipeline that ingests both streaming and batch ride data, cleans and joins it with reference data, keeps history when reference data changes (for example a city is renamed), and serves an analytics-ready star schema to a BI dashboard that refreshes every hour.
+**Goal:** build an automated pipeline that ingests both streaming and batch ride data, cleans and joins it with reference data, keeps history when reference data changes (for example a city is renamed), and serves an analytics-ready star schema, refreshed every hour, for reporting.
 
 ---
 
@@ -39,7 +42,7 @@ A ride-hailing company receives ride bookings in real time and also has a large 
  └───────────────────────────────────────────────────────────────────────────────────────────────┘
                           │
                           ▼
-                   Power BI / Databricks AI/BI dashboard
+              Power BI report (currently loads from Excel)
 ```
 
 Orchestration: Databricks Job `uber_end_to_end_job` (**Bronze_ADLS → OBT_Data_Model**) and an **hourly schedule** on the `uber_rides_ingest` pipeline.
@@ -69,7 +72,7 @@ Orchestration: Databricks Job `uber_end_to_end_job` (**Bronze_ADLS → OBT_Data_
 | Modelling | Medallion architecture, One Big Table, star schema, SCD Type 1 & 2 with AUTO CDC |
 | Metadata-driven SQL | Jinja2 templates |
 | Orchestration | Databricks Jobs, pipeline schedules |
-| BI | Power BI (DAX), Databricks AI/BI dashboards |
+| BI | Power BI Desktop (DAX) |
 
 ---
 
@@ -86,6 +89,8 @@ Orchestration: Databricks Job `uber_end_to_end_job` (**Bronze_ADLS → OBT_Data_
 │   ├── map_ride_statuses.json
 │   ├── map_vehicle_makes.json
 │   └── map_vehicle_types.json
+├── docs/index.html                 # simulated live stream demo (GitHub Pages)
+├── power_bi/                       # Power BI report, its Excel data and page screenshots
 ├── images/                         # Databricks job and pipeline screenshots
 └── Code_Files/
     ├── bronze_adls.py              # notebook: ADLS JSON → bronze Delta tables
@@ -158,26 +163,57 @@ Pipeline graph: `rides_raw` + `bulk_rides` → `stg_rides` → `silver_obt` → 
 
 ---
 
-## Power BI (analytics layer)
+## Power BI report
 
-**Model:** `fact` in the centre, linked to `dim_driver`, `dim_passenger`, `dim_vehicle`, `dim_payment`, `dim_booking` (on `ride_id`) and `dim_location` (on `pickup_city_id`, current rows only: `__END_AT IS NULL`).
+An Uber-style ride company took 2,000 bookings in 10 US cities between 27 January and 27 February 2026. The report asks where revenue is lost, whether each vehicle type is charged correctly, whether riders come back, how many rides to expect next week, and which records can be trusted.
 
-**Report pages**
-1. **Executive overview:** Total Revenue, Total Rides, Avg Fare, Avg Rating, Tip % cards and revenue trend.
-2. **City & region:** revenue map by city, rides by region.
-3. **Drivers:** top drivers by revenue, rating vs ride count.
-4. **Payments & cancellations:** revenue by payment method, cancellation reasons.
+**Files:** [`power_bi/Uber_Ride_Analysis.pbix`](power_bi/Uber_Ride_Analysis.pbix) and its data, [`uber_powerbi_data_extended.xlsx`](power_bi/uber_powerbi_data_extended.xlsx). The report loads from Excel. Connecting it to the Databricks gold tables is the next step.
 
-**Key DAX measures**
+### What it shows (original 2,000 rides)
+- **Cancellations:** 31.9% of rides were cancelled, worth $78,429 in fares. New York has the highest rate (38.1%).
+- **Pricing:** every ride was charged at UberX rates. Against the rate table, completed rides were undercharged by a net $38,310, mostly on Uber Black ($28,871).
+- **Surge:** 43.1% of completed fares, before tips, came from surge pricing.
+- **Data quality:** 171 completed rides have an average speed above 80 mph.
+
+### Pages
+| Overview | Cancellations |
+|---|---|
+| ![Overview](power_bi/screenshots/1_overview.jpg) | ![Cancellations](power_bi/screenshots/2_cancellations.jpg) |
+| **Pricing and surge** | **Riders and drivers (simulated IDs)** |
+| ![Pricing and surge](power_bi/screenshots/3_pricing_and_surge.jpg) | ![Riders and drivers](power_bi/screenshots/4_riders_and_drivers.jpg) |
+| **Forecast (simulated history)** | **Data quality** |
+| ![Forecast](power_bi/screenshots/5_forecast.jpg) | ![Data quality](power_bi/screenshots/6_data_quality.jpg) |
+
+### About the data
+The rides are generated tutorial data, not real Uber records. To practise forecasting and repeat-rider analysis, the Excel file adds:
+- 9,713 simulated rides from 1 August 2025 to 26 January 2026
+- simulated rider and driver IDs on every row
+- simulated reasons for most cancellations (61 are recorded in the source)
+
+The `data_source` and `reason_source` columns mark what is simulated. The findings above use only the original rides.
+
+### Model and DAX
+`fact_rides` sits in the centre, linked to `dim_date`, `dim_city`, `dim_vehicle_type`, `dim_payment` and `dim_status`. Each page also has a one-line key finding written in DAX, so it updates with the filter. Examples from the 25 measures:
+
 ```DAX
-Total Revenue    = SUM(fact[total_fare])
-Total Rides      = DISTINCTCOUNT(fact[ride_id])
-Avg Fare         = DIVIDE([Total Revenue], [Total Rides])
-Avg Rating       = AVERAGE(fact[rating])
-Tip %            = DIVIDE(SUM(fact[tip_amount]), [Total Revenue])
-Revenue per Mile = DIVIDE([Total Revenue], SUM(fact[distance_miles]))
-Surge Rides %    = DIVIDE(CALCULATE([Total Rides], fact[surge_multiplier] > 1), [Total Rides])
+Revenue = CALCULATE(SUM(fact_rides[total_fare]), fact_rides[ride_status_id] = 1)
+
+Expected Fare =
+CALCULATE(
+    SUMX(fact_rides,
+        (RELATED(dim_vehicle_type[base_rate])
+            + RELATED(dim_vehicle_type[per_mile]) * fact_rides[distance_miles]
+            + RELATED(dim_vehicle_type[per_minute]) * fact_rides[duration_minutes])
+        * fact_rides[surge_multiplier]),
+    fact_rides[ride_status_id] = 1)
+
+Pricing Gap = [Expected Fare] - [Charged Fare]
+
+Returning Riders = COUNTROWS(FILTER(VALUES(fact_rides[rider_id]), [Completed Rides] >= 2))
+Repeat Rider % = DIVIDE([Returning Riders], [Active Riders])
 ```
+
+To refresh the report on another computer, change the Excel file path in **Transform data > Data source settings**.
 
 ---
 
