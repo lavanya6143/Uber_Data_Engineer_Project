@@ -1,12 +1,24 @@
-# Uber End-to-End Data Engineering Project (Azure + Databricks Streaming)
+# RidePulse: Real-Time Ride Booking Data Pipeline
+
+**Follow every ride from booking to business insight.** Azure Event Hubs · Data Factory · Databricks · Power BI
 
 A real-time ride-booking data platform. Ride events stream from a web app into **Azure Event Hubs**, historical and reference data are ingested with **Azure Data Factory**, and **Databricks Lakeflow Spark Declarative Pipelines** turn everything into a **Medallion (Bronze → Silver → Gold)** lakehouse with a **star schema** and an **SCD Type 2** dimension, ready for **Power BI**.
+
+The rides are generated tutorial data, not real company records. Table and pipeline names keep the tutorial's `uber` prefix.
 
 Built by **Lavanya Malavagoppa Gangadhara** · Master of IT (Data Analytics), Griffith University
 Based on Ansh Lamba's tutorial: [Uber End-To-End Data Engineering Project (2026)](https://www.youtube.com/watch?v=5KIbhHo6GJA)
 
-### [▶ Open the live demo](https://lavanya6143.github.io/Uber_Data_Engineer_Project/)
-A simulated live stream: it replays the 2,000 tutorial rides in your browser and is not connected to Azure. The real pipeline is described below.
+### [▶ Open the live demo and book your own ride](https://lavanya6143.github.io/ridepulse-streaming-pipeline/)
+
+[![A booked ride moving through the pipeline demo](images/live_demo.gif)](https://lavanya6143.github.io/ridepulse-streaming-pipeline/)
+
+*Simulated live stream: the page replays 2,000 tutorial rides in your browser and is not connected to Azure. The real pipeline is described below.*
+
+### What the data showed
+- 🚫 **Almost 1 in 3 rides was cancelled** (31.9%), worth $78,429 in fares
+- 💸 **$38,310 undercharged:** every ride was priced at the standard UberX rate, even premium cars
+- 🚨 **171 rides had an impossible speed** (over 80 mph), so those records need checking
 
 ---
 
@@ -91,7 +103,7 @@ Orchestration: Databricks Job `uber_end_to_end_job` (**Bronze_ADLS → OBT_Data_
 │   └── map_vehicle_types.json
 ├── docs/index.html                 # simulated live stream demo (GitHub Pages)
 ├── power_bi/                       # Power BI report, its Excel data and page screenshots
-├── images/                         # Databricks job and pipeline screenshots
+├── images/                         # Databricks screenshots and the demo recording
 └── Code_Files/
     ├── bronze_adls.py              # notebook: ADLS JSON → bronze Delta tables
     ├── ingest.py                   # pipeline: Event Hubs (Kafka) → rides_raw
@@ -165,7 +177,7 @@ Pipeline graph: `rides_raw` + `bulk_rides` → `stg_rides` → `silver_obt` → 
 
 ## Power BI report
 
-An Uber-style ride company took 2,000 bookings in 10 US cities between 27 January and 27 February 2026. The report asks where revenue is lost, whether each vehicle type is charged correctly, whether riders come back, how many rides to expect next week, and which records can be trusted.
+A ride-booking company took 2,000 bookings in 10 US cities between 27 January and 27 February 2026. The report asks where revenue is lost, whether each vehicle type is charged correctly, whether riders come back, how many rides to expect next week, and which records can be trusted.
 
 **Files:** [`power_bi/Uber_Ride_Analysis.pbix`](power_bi/Uber_Ride_Analysis.pbix) and its data, [`uber_powerbi_data_extended.xlsx`](power_bi/uber_powerbi_data_extended.xlsx). The report loads from Excel. Connecting it to the Databricks gold tables is the next step.
 
@@ -185,7 +197,7 @@ An Uber-style ride company took 2,000 bookings in 10 US cities between 27 Januar
 | ![Forecast](power_bi/screenshots/5_forecast.jpg) | ![Data quality](power_bi/screenshots/6_data_quality.jpg) |
 
 ### About the data
-The rides are generated tutorial data, not real Uber records. To practise forecasting and repeat-rider analysis, the Excel file adds:
+The rides are generated tutorial data, not real company records. To practise forecasting and repeat-rider analysis, the Excel file adds:
 - 9,713 simulated rides from 1 August 2025 to 26 January 2026
 - simulated rider and driver IDs on every row
 - simulated reasons for most cancellations (61 are recorded in the source)
